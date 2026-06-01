@@ -3,7 +3,7 @@
 import type { archestraApiTypes } from "@shared";
 import type { ColumnDef } from "@tanstack/react-table";
 import { formatDistanceToNow } from "date-fns";
-import { Clock, ExternalLink, Eye, FileText, Trash2 } from "lucide-react";
+import { Clock, ExternalLink, Eye, FileText, Loader2, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog";
@@ -13,6 +13,7 @@ import {
   type TableRowAction,
   TableRowActions,
 } from "@/components/table-row-actions";
+import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import { useDataTableQueryParams } from "@/lib/hooks/use-data-table-query-params";
 import {
@@ -97,6 +98,12 @@ export function ConnectorDocumentsTable({
             </button>
           </div>
         ),
+      },
+      {
+        id: "status",
+        accessorKey: "processingStatus",
+        header: "Status",
+        cell: ({ row }) => <ProcessingStatusBadge file={row.original} />,
       },
       {
         id: "sourceUrl",
@@ -260,5 +267,34 @@ export function ConnectorDocumentsTable({
         pendingLabel="Deleting..."
       />
     </div>
+  );
+}
+
+function ProcessingStatusBadge({
+  file,
+}: {
+  file: KnowledgeBaseDocumentListItem;
+}) {
+  const isCompleted = file.processingStatus === "completed";
+  const isProcessing = file.processingStatus === "processing";
+  const isFailed = file.processingStatus === "failed";
+  const label = isCompleted
+    ? "Indexed"
+    : isProcessing
+      ? "Extracting"
+      : isFailed
+        ? "Failed"
+        : "Queued";
+  const title = isFailed && file.processingError ? file.processingError : label;
+
+  return (
+    <Badge
+      variant={isFailed ? "destructive" : "secondary"}
+      className="inline-flex items-center gap-1 text-xs"
+      title={title}
+    >
+      {isProcessing ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+      {label}
+    </Badge>
   );
 }

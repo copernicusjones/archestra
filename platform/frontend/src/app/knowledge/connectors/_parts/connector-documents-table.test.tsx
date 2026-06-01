@@ -26,14 +26,24 @@ const mockDocument = {
   acl: ["org:*"],
   metadata: {},
   embeddingStatus: "completed",
+  processingStatus: "completed",
+  processingError: null,
   chunkCount: 2,
   createdAt: new Date("2026-04-01T00:00:00.000Z").toISOString(),
   updatedAt: new Date("2026-04-02T00:00:00.000Z").toISOString(),
 };
 
-const mockLongContentDocument = {
+const mockFailedDocument = {
   ...mockDocument,
   id: "doc-2",
+  title: "Broken Upload",
+  processingStatus: "failed",
+  processingError: "API returned 429 rate limit",
+};
+
+const mockLongContentDocument = {
+  ...mockDocument,
+  id: "doc-3",
   title: "Long Doc",
 };
 
@@ -51,11 +61,11 @@ vi.mock("@/lib/hooks/use-data-table-query-params", () => ({
 vi.mock("@/lib/knowledge/kb-document.query", () => ({
   useConnectorDocuments: () => ({
     data: {
-      data: [mockDocument, mockLongContentDocument],
+      data: [mockDocument, mockFailedDocument, mockLongContentDocument],
       pagination: {
         currentPage: 1,
         limit: 10,
-        total: 2,
+        total: 3,
         totalPages: 1,
         hasNext: false,
         hasPrev: false,
@@ -65,13 +75,13 @@ vi.mock("@/lib/knowledge/kb-document.query", () => ({
   }),
   useConnectorDocument: ({ path }: { path: { docId: string } }) => ({
     data:
-      path.docId === "doc-2"
+      path.docId === "doc-3"
         ? {
-            id: "doc-2",
+            id: "doc-3",
             content: "a".repeat(25_000),
           }
         : {
-            id: "doc-1",
+            id: path.docId,
             content: "Detailed content preview",
           },
   }),
@@ -91,9 +101,16 @@ describe("ConnectorDocumentsTable", () => {
     render(<ConnectorDocumentsTable connectorId="connector-1" />);
     expect(screen.getByText("Quarterly Plan")).toBeInTheDocument();
     expect(screen.queryByText("jira")).not.toBeInTheDocument();
+    expect(screen.getByText("Broken Upload")).toBeInTheDocument();
     expect(screen.getByText("Long Doc")).toBeInTheDocument();
   });
 
+  it("shows processing failure reason on the status badge", () => {
+    render(<ConnectorDocumentsTable connectorId="connector-1" />);
+
+    const failedBadge = screen.getByTitle("API returned 429 rate limit");
+    expect(failedBadge).toHaveTextContent("Failed");
+  });
   it("opens preview dialog from row action", async () => {
     const user = userEvent.setup();
     render(<ConnectorDocumentsTable connectorId="connector-1" />);
